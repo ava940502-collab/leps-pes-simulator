@@ -1,0 +1,1579 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta
+    name="viewport"
+    content="width=device-width, initial-scale=1.0"
+  />
+
+  <title>LEPS 3D 反應位能面與 Polanyi 軌跡</title>
+
+  <!-- Plotly.js -->
+  <script src="https://cdn.plot.ly/plotly-3.3.0.min.js"></script>
+
+  <style>
+    :root {
+      --bg: #07111f;
+      --panel: rgba(13, 28, 49, 0.94);
+      --panel-2: rgba(19, 39, 66, 0.94);
+      --border: rgba(126, 170, 213, 0.28);
+      --text: #eef6ff;
+      --muted: #a9bed2;
+      --accent: #47c8ff;
+      --accent-2: #8ce8ff;
+      --danger: #ff4d5f;
+      --success: #43d69b;
+      --warning: #ffc857;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      width: 100%;
+      min-height: 100%;
+      margin: 0;
+      background:
+        radial-gradient(circle at 20% 10%, #17355b 0%, transparent 32%),
+        radial-gradient(circle at 90% 90%, #102a44 0%, transparent 30%),
+        var(--bg);
+      color: var(--text);
+      font-family:
+        Inter, "Noto Sans TC", "Microsoft JhengHei", Arial, sans-serif;
+    }
+
+    body {
+      padding: 18px;
+    }
+
+    .app {
+      width: min(1500px, 100%);
+      margin: 0 auto;
+    }
+
+    .header {
+      margin-bottom: 14px;
+    }
+
+    .header h1 {
+      margin: 0 0 6px;
+      font-size: clamp(1.45rem, 2.8vw, 2.25rem);
+      letter-spacing: 0.02em;
+    }
+
+    .subtitle {
+      margin: 0;
+      color: var(--muted);
+      line-height: 1.6;
+    }
+
+    .main-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 330px;
+      gap: 14px;
+      align-items: stretch;
+    }
+
+    .plot-card,
+    .control-card,
+    .info-card {
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      background: var(--panel);
+      box-shadow: 0 14px 40px rgba(0, 0, 0, 0.27);
+      overflow: hidden;
+    }
+
+    .plot-card {
+      position: relative;
+      min-height: 700px;
+    }
+
+    #plot {
+      width: 100%;
+      height: 700px;
+    }
+
+    .plot-badge {
+      position: absolute;
+      top: 14px;
+      left: 14px;
+      z-index: 10;
+      max-width: min(460px, calc(100% - 28px));
+      padding: 9px 12px;
+      border: 1px solid rgba(140, 232, 255, 0.25);
+      border-radius: 10px;
+      background: rgba(3, 13, 25, 0.78);
+      backdrop-filter: blur(7px);
+      font-size: 0.82rem;
+      color: #dff7ff;
+      pointer-events: none;
+    }
+
+    .side {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .control-card,
+    .info-card {
+      padding: 17px;
+    }
+
+    .section-title {
+      margin: 0 0 13px;
+      font-size: 1.05rem;
+      color: var(--accent-2);
+    }
+
+    .control-group {
+      margin-bottom: 17px;
+    }
+
+    .control-group:last-child {
+      margin-bottom: 0;
+    }
+
+    label {
+      display: block;
+      margin-bottom: 7px;
+      color: #dbeeff;
+      font-size: 0.9rem;
+      font-weight: 700;
+    }
+
+    select,
+    button {
+      width: 100%;
+      min-height: 42px;
+      border: 1px solid rgba(139, 190, 231, 0.32);
+      border-radius: 10px;
+      color: var(--text);
+      background: #102642;
+      font: inherit;
+    }
+
+    select {
+      padding: 0 10px;
+      cursor: pointer;
+    }
+
+    button {
+      padding: 10px 12px;
+      font-weight: 800;
+      cursor: pointer;
+      transition:
+        transform 0.16s ease,
+        border-color 0.16s ease,
+        background 0.16s ease;
+    }
+
+    button:hover {
+      transform: translateY(-1px);
+      border-color: var(--accent);
+      background: #173655;
+    }
+
+    button.primary {
+      color: #03131e;
+      border-color: transparent;
+      background: linear-gradient(135deg, #47c8ff, #7ce5ff);
+    }
+
+    button.primary:hover {
+      background: linear-gradient(135deg, #71d7ff, #a3efff);
+    }
+
+    .button-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 9px;
+    }
+
+    .range-row {
+      display: grid;
+      grid-template-columns: 1fr 60px;
+      gap: 10px;
+      align-items: center;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    .value-box {
+      padding: 7px 6px;
+      border: 1px solid rgba(139, 190, 231, 0.25);
+      border-radius: 8px;
+      background: #091a2e;
+      text-align: center;
+      color: var(--accent-2);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .status {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 6px 12px;
+      padding: 11px;
+      border: 1px solid rgba(139, 190, 231, 0.2);
+      border-radius: 10px;
+      background: rgba(5, 17, 31, 0.66);
+      font-size: 0.85rem;
+    }
+
+    .status span:nth-child(odd) {
+      color: var(--muted);
+    }
+
+    .status span:nth-child(even) {
+      color: #ffffff;
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .scenario-title {
+      margin: 0 0 9px;
+      color: var(--warning);
+      font-size: 1rem;
+      line-height: 1.45;
+    }
+
+    .scenario-text {
+      margin: 0;
+      color: #c3d4e4;
+      font-size: 0.9rem;
+      line-height: 1.65;
+    }
+
+    .legend {
+      display: grid;
+      gap: 8px;
+      margin-top: 15px;
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      color: #c9d8e6;
+      font-size: 0.84rem;
+    }
+
+    .dot,
+    .line-sample {
+      flex: 0 0 auto;
+    }
+
+    .dot {
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+    }
+
+    .dot.red {
+      background: #ff304b;
+      box-shadow: 0 0 8px rgba(255, 48, 75, 0.8);
+    }
+
+    .dot.yellow {
+      background: #ffd166;
+      box-shadow: 0 0 8px rgba(255, 209, 102, 0.65);
+    }
+
+    .line-sample {
+      width: 28px;
+      height: 3px;
+      border-radius: 10px;
+      background: linear-gradient(90deg, #ffffff, #ff3158);
+    }
+
+    .footer-note {
+      margin: 14px 2px 0;
+      color: #86a0b8;
+      font-size: 0.78rem;
+      line-height: 1.55;
+    }
+
+    @media (max-width: 1000px) {
+      .main-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .plot-card,
+      #plot {
+        min-height: 620px;
+        height: 620px;
+      }
+    }
+
+    @media (max-width: 600px) {
+      body {
+        padding: 8px;
+      }
+
+      .plot-card,
+      #plot {
+        min-height: 540px;
+        height: 540px;
+      }
+
+      .button-row {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <main class="app">
+    <header class="header">
+      <h1>LEPS 3D Reaction Potential Energy Surface</h1>
+      <p class="subtitle">
+        A + BC → AB + C｜Polanyi’s rules：early／late barrier 與平動、振動能耦合
+      </p>
+    </header>
+
+    <section class="main-grid">
+      <article class="plot-card">
+        <div class="plot-badge">
+          拖曳可旋轉視角，滾輪可縮放；動畫播放期間仍可調整觀察方向。
+        </div>
+        <div id="plot"></div>
+      </article>
+
+      <aside class="side">
+        <section class="control-card">
+          <h2 class="section-title">操作介面</h2>
+
+          <div class="control-group">
+            <label for="scenarioSelect">Polanyi 軌跡情境</label>
+            <select id="scenarioSelect">
+              <option value="a">
+                (a) 早期能障＋高平動能：有效反應
+              </option>
+              <option value="b">
+                (b) 早期能障＋高振動能：反彈
+              </option>
+              <option value="c">
+                (c) 晚期能障＋高平動能：反彈
+              </option>
+              <option value="d">
+                (d) 晚期能障＋高振動能：有效反應
+              </option>
+            </select>
+          </div>
+
+          <div class="control-group button-row">
+            <button id="playPauseButton" class="primary">
+              ▶ 播放
+            </button>
+            <button id="resetButton">
+              ↺ 重置
+            </button>
+          </div>
+
+          <div class="control-group">
+            <label for="speedRange">動畫速度</label>
+            <div class="range-row">
+              <input
+                id="speedRange"
+                type="range"
+                min="0.25"
+                max="3"
+                value="1"
+                step="0.25"
+              />
+              <div id="speedValue" class="value-box">1.00×</div>
+            </div>
+          </div>
+
+          <div class="control-group">
+            <div class="status">
+              <span>動畫狀態</span>
+              <span id="animationStatus">已重置</span>
+
+              <span>軌跡進度</span>
+              <span id="progressStatus">0%</span>
+
+              <span>System State</span>
+              <span id="coordinateStatus">—</span>
+
+              <span>結果</span>
+              <span id="reactionStatus">尚未開始</span>
+            </div>
+          </div>
+        </section>
+
+        <section class="info-card">
+          <h2 class="section-title">目前情境</h2>
+
+          <h3 id="scenarioTitle" class="scenario-title"></h3>
+          <p id="scenarioText" class="scenario-text"></p>
+
+          <div class="legend">
+            <div class="legend-item">
+              <span class="dot red"></span>
+              <span>System State：系統目前的核組態</span>
+            </div>
+
+            <div class="legend-item">
+              <span class="dot yellow"></span>
+              <span>Transition State：反應鞍點</span>
+            </div>
+
+            <div class="legend-item">
+              <span class="line-sample"></span>
+              <span>Trajectory：系統已通過的軌跡</span>
+            </div>
+          </div>
+        </section>
+      </aside>
+    </section>
+
+    <p class="footer-note">
+      教學模型：LEPS 參數經正規化與能量裁切，以提高互動圖的可讀性。
+      軌跡為 Polanyi’s rules 的定性示意，不代表特定三原子反應的從頭算結果。
+    </p>
+  </main>
+
+  <script>
+    "use strict";
+
+    /*
+     * ============================================================
+     * 1. 全域設定
+     * ============================================================
+     */
+
+    const plotElement = document.getElementById("plot");
+    const scenarioSelect = document.getElementById("scenarioSelect");
+    const playPauseButton = document.getElementById("playPauseButton");
+    const resetButton = document.getElementById("resetButton");
+    const speedRange = document.getElementById("speedRange");
+    const speedValue = document.getElementById("speedValue");
+
+    const animationStatus = document.getElementById("animationStatus");
+    const progressStatus = document.getElementById("progressStatus");
+    const coordinateStatus = document.getElementById("coordinateStatus");
+    const reactionStatus = document.getElementById("reactionStatus");
+
+    const scenarioTitle = document.getElementById("scenarioTitle");
+    const scenarioText = document.getElementById("scenarioText");
+
+    const GRID_SIZE = 76;
+    const R_MIN = 0.5;
+    const R_MAX = 4.0;
+
+    /*
+     * 動畫 trace 索引：
+     * 0：PES 曲面
+     * 1：完整預覽軌跡
+     * 2：已走過的軌跡
+     * 3：System State
+     * 4：Transition State
+     * 5：Transition State 標籤
+     */
+    const TRACE_SURFACE = 0;
+    const TRACE_PREVIEW = 1;
+    const TRACE_TRAJECTORY = 2;
+    const TRACE_SYSTEM = 3;
+    const TRACE_TS = 4;
+    const TRACE_TS_LABEL = 5;
+
+    let currentScenarioKey = "a";
+    let currentTrajectory = [];
+    let currentFrame = 0;
+
+    let isPlaying = false;
+    let animationRequestId = null;
+    let lastTimestamp = null;
+    let frameAccumulator = 0;
+
+    /*
+     * ============================================================
+     * 2. LEPS 模型
+     * ============================================================
+     *
+     * Q(r) 與 J(r) 分別代表 Coulomb-like 與 exchange-like 項。
+     *
+     * V_LEPS =
+     * Q_AB + Q_BC + Q_AC
+     * - sqrt(
+     *     J_AB² + J_BC² + J_AC²
+     *     - J_AB J_BC - J_BC J_AC - J_AC J_AB
+     *   )
+     *
+     * 採線性 A-B-C 幾何：
+     * r_AC = r_AB + r_BC
+     */
+
+    const pairParameters = {
+      AB: {
+        D: 4.55,
+        r0: 0.92,
+        alpha: 1.72,
+        sato: 0.18
+      },
+      BC: {
+        D: 4.55,
+        r0: 0.92,
+        alpha: 1.72,
+        sato: 0.18
+      },
+      AC: {
+        D: 0.82,
+        r0: 1.84,
+        alpha: 1.18,
+        sato: 0.12
+      }
+    };
+
+    function lepsPair(r, parameters) {
+      const {
+        D,
+        r0,
+        alpha,
+        sato
+      } = parameters;
+
+      const exponential1 = Math.exp(-alpha * (r - r0));
+      const exponential2 = exponential1 * exponential1;
+
+      const denominator = 4 * (1 + sato);
+
+      const Q =
+        (D / denominator) *
+        (
+          (3 + sato) * exponential2 -
+          (2 + 6 * sato) * exponential1
+        );
+
+      const J =
+        (D / denominator) *
+        (
+          (1 + 3 * sato) * exponential2 -
+          (6 + 2 * sato) * exponential1
+        );
+
+      return { Q, J };
+    }
+
+    function rawLepsPotential(rAB, rBC) {
+      const rAC = rAB + rBC;
+
+      const ab = lepsPair(rAB, pairParameters.AB);
+      const bc = lepsPair(rBC, pairParameters.BC);
+      const ac = lepsPair(rAC, pairParameters.AC);
+
+      const exchangeRadicand =
+        ab.J * ab.J +
+        bc.J * bc.J +
+        ac.J * ac.J -
+        ab.J * bc.J -
+        bc.J * ac.J -
+        ac.J * ab.J;
+
+      return (
+        ab.Q +
+        bc.Q +
+        ac.Q -
+        Math.sqrt(Math.max(exchangeRadicand, 0))
+      );
+    }
+
+    /*
+     * 加入柔和的排斥修正，避免 r_AB 與 r_BC 同時過短時
+     * 產生不易閱讀的極端數值。
+     */
+    function shortRangeRepulsion(rAB, rBC) {
+      const overlap =
+        Math.exp(-2.7 * (rAB - 0.55)) *
+        Math.exp(-2.7 * (rBC - 0.55));
+
+      return 2.6 * overlap;
+    }
+
+    let energyReference = 0;
+
+    function physicalPotential(rAB, rBC) {
+      return (
+        rawLepsPotential(rAB, rBC) +
+        shortRangeRepulsion(rAB, rBC)
+      );
+    }
+
+    /*
+     * 反應物通道約位於：
+     * r_AB 較長、r_BC 接近平衡鍵長。
+     */
+    energyReference = physicalPotential(3.7, 0.92);
+
+    function potential(rAB, rBC) {
+      const shifted = physicalPotential(rAB, rBC) - energyReference;
+
+      /*
+       * 只裁切視覺顯示上限；
+       * 低能通道及鞍點附近仍保留連續變化。
+       */
+      return Math.min(Math.max(shifted, -0.9), 6.5);
+    }
+
+    /*
+     * ============================================================
+     * 3. 建立網格與位能面
+     * ============================================================
+     */
+
+    function linspace(start, end, count) {
+      const values = [];
+      const step = (end - start) / (count - 1);
+
+      for (let index = 0; index < count; index += 1) {
+        values.push(start + index * step);
+      }
+
+      return values;
+    }
+
+    const xValues = linspace(R_MIN, R_MAX, GRID_SIZE);
+    const yValues = linspace(R_MIN, R_MAX, GRID_SIZE);
+
+    const zValues = yValues.map((rBC) =>
+      xValues.map((rAB) => potential(rAB, rBC))
+    );
+
+    /*
+     * ============================================================
+     * 4. 尋找反應鞍點
+     * ============================================================
+     *
+     * 對稱交換反應的鞍點通常靠近 r_AB ≈ r_BC。
+     * 此處在對角線附近搜尋局部能障最高點，再限制於合理區域。
+     */
+
+    function findTransitionState() {
+      let bestPoint = {
+        x: 1.35,
+        y: 1.35,
+        z: potential(1.35, 1.35)
+      };
+
+      let bestScore = Infinity;
+
+      for (let i = 0; i < 280; i += 1) {
+        const r = 0.95 + i * (0.9 / 279);
+        const energy = potential(r, r);
+
+        /*
+         * 對角線能量接近約 0.9–1.8 eV，
+         * 且位置靠近反應通道轉彎處者優先。
+         */
+        const score =
+          Math.abs(energy - 1.35) +
+          0.25 * Math.abs(r - 1.35);
+
+        if (score < bestScore) {
+          bestScore = score;
+          bestPoint = {
+            x: r,
+            y: r,
+            z: energy
+          };
+        }
+      }
+
+      return bestPoint;
+    }
+
+    const transitionState = findTransitionState();
+
+    /*
+     * ============================================================
+     * 5. 軌跡產生函式
+     * ============================================================
+     */
+
+    function clamp(value, minimum, maximum) {
+      return Math.min(Math.max(value, minimum), maximum);
+    }
+
+    function smoothStep(t) {
+      return t * t * (3 - 2 * t);
+    }
+
+    function interpolate(start, end, t) {
+      return start + (end - start) * t;
+    }
+
+    function addPoint(points, x, y, zLift = 0.09) {
+      const safeX = clamp(x, R_MIN + 0.01, R_MAX - 0.01);
+      const safeY = clamp(y, R_MIN + 0.01, R_MAX - 0.01);
+      const surfaceEnergy = potential(safeX, safeY);
+
+      points.push({
+        x: safeX,
+        y: safeY,
+        z: surfaceEnergy + zLift
+      });
+    }
+
+    /*
+     * (a) 早期能障＋高平動能
+     *
+     * 沿反應物通道快速接近，通過轉彎區後，
+     * 以較小振幅進入產物通道。
+     */
+    function createTrajectoryA() {
+      const points = [];
+      const count = 240;
+
+      for (let i = 0; i < count; i += 1) {
+        const t = i / (count - 1);
+
+        let x;
+        let y;
+
+        if (t < 0.48) {
+          const u = smoothStep(t / 0.48);
+
+          x = interpolate(3.85, transitionState.x + 0.08, u);
+          y =
+            0.94 +
+            0.035 * Math.sin(8 * Math.PI * t) *
+            (1 - u);
+        } else {
+          const u = smoothStep((t - 0.48) / 0.52);
+
+          x =
+            interpolate(
+              transitionState.x + 0.08,
+              0.92,
+              u
+            ) +
+            0.018 * Math.sin(7 * Math.PI * u) * (1 - u);
+
+          y = interpolate(
+            transitionState.y,
+            3.85,
+            u
+          );
+        }
+
+        addPoint(points, x, y, 0.10);
+      }
+
+      return points;
+    }
+
+    /*
+     * (b) 早期能障＋高振動能
+     *
+     * BC 鍵具有大振幅振動，但能量方向與早期能障耦合不佳；
+     * 系統接近轉彎區後返回反應物通道。
+     */
+    function createTrajectoryB() {
+      const points = [];
+      const count = 270;
+
+      for (let i = 0; i < count; i += 1) {
+        const t = i / (count - 1);
+
+        let x;
+        let y;
+
+        if (t < 0.55) {
+          const u = smoothStep(t / 0.55);
+          const oscillationEnvelope =
+            0.24 * (0.45 + 0.55 * u);
+
+          x = interpolate(
+            3.85,
+            transitionState.x + 0.22,
+            u
+          );
+
+          y =
+            0.98 +
+            oscillationEnvelope *
+            Math.sin(11 * Math.PI * u);
+        } else {
+          const u = smoothStep((t - 0.55) / 0.45);
+          const oscillationEnvelope = 0.22 * (1 - 0.45 * u);
+
+          x = interpolate(
+            transitionState.x + 0.22,
+            3.72,
+            u
+          );
+
+          y =
+            1.03 +
+            oscillationEnvelope *
+            Math.sin(9 * Math.PI * u + Math.PI / 2);
+        }
+
+        addPoint(points, x, y, 0.11);
+      }
+
+      return points;
+    }
+
+    /*
+     * (c) 晚期能障＋高平動能
+     *
+     * 系統沿反應物通道接近較深的位置，
+     * 撞上晚期能障後近似原路反射。
+     */
+    function createTrajectoryC() {
+      const points = [];
+      const count = 245;
+
+      const turningX = transitionState.x + 0.34;
+      const channelY = 0.94;
+
+      for (let i = 0; i < count; i += 1) {
+        const t = i / (count - 1);
+
+        let x;
+        let y;
+
+        if (t < 0.56) {
+          const u = smoothStep(t / 0.56);
+
+          x = interpolate(3.88, turningX, u);
+          y =
+            channelY +
+            0.018 * Math.sin(5 * Math.PI * u);
+        } else {
+          const u = smoothStep((t - 0.56) / 0.44);
+
+          x = interpolate(turningX, 3.82, u);
+          y =
+            channelY +
+            0.022 * Math.sin(4 * Math.PI * u + Math.PI);
+        }
+
+        addPoint(points, x, y, 0.10);
+      }
+
+      return points;
+    }
+
+    /*
+     * (d) 晚期能障＋高振動能
+     *
+     * 大振幅 BC 振動協助系統到達晚期能障，
+     * 越過鞍點後能量轉入 AB 產物振動，
+     * 因而在產物通道呈現 Z 字形震盪。
+     */
+    function createTrajectoryD() {
+      const points = [];
+      const count = 290;
+
+      for (let i = 0; i < count; i += 1) {
+        const t = i / (count - 1);
+
+        let x;
+        let y;
+
+        if (t < 0.44) {
+          const u = smoothStep(t / 0.44);
+
+          x = interpolate(
+            3.85,
+            transitionState.x + 0.08,
+            u
+          );
+
+          y =
+            1.0 +
+            0.26 *
+            Math.sin(9 * Math.PI * u) *
+            (0.55 + 0.45 * u);
+        } else {
+          const u = smoothStep((t - 0.44) / 0.56);
+
+          const productY = interpolate(
+            transitionState.y,
+            3.88,
+            u
+          );
+
+          const vibrationalAmplitude =
+            0.08 + 0.29 * smoothStep(u);
+
+          x =
+            interpolate(
+              transitionState.x,
+              0.94,
+              u
+            ) +
+            vibrationalAmplitude *
+            Math.sin(12 * Math.PI * u);
+
+          y = productY;
+        }
+
+        addPoint(points, x, y, 0.11);
+      }
+
+      return points;
+    }
+
+    const scenarioDefinitions = {
+      a: {
+        title: "(a) Early barrier + high translational energy",
+        description:
+          "高平動能直接推動系統沿反應座標越過早期能障。越過鞍點後軌跡平順地進入產物通道，因此產物振動激發較低。",
+        result: "有效反應：低產物振動",
+        color: "#45e0ff",
+        createTrajectory: createTrajectoryA
+      },
+
+      b: {
+        title: "(b) Early barrier + high vibrational energy",
+        description:
+          "反應物具有大振幅振動，但早期能障較偏向反應物入口；振動能未能有效投影到越障方向，系統在鞍點前反射。",
+        result: "無效碰撞：返回反應物",
+        color: "#ff9b54",
+        createTrajectory: createTrajectoryB
+      },
+
+      c: {
+        title: "(c) Late barrier + high translational energy",
+        description:
+          "純平動能使系統沿入口通道前進，但晚期能障需要較明顯的鍵伸長組態。系統撞上能障壁後反彈，未能形成產物。",
+        result: "無效碰撞：能障反射",
+        color: "#ffd166",
+        createTrajectory: createTrajectoryC
+      },
+
+      d: {
+        title: "(d) Late barrier + high vibrational energy",
+        description:
+          "高振動能協助系統到達晚期能障所需的伸長組態。越過鞍點後，大量能量保留為產物 AB 的振動，形成劇烈震盪軌跡。",
+        result: "有效反應：高產物振動",
+        color: "#8aff80",
+        createTrajectory: createTrajectoryD
+      }
+    };
+
+    /*
+     * ============================================================
+     * 6. Plotly traces
+     * ============================================================
+     */
+
+    const surfaceTrace = {
+      type: "surface",
+      name: "LEPS potential energy surface",
+      x: xValues,
+      y: yValues,
+      z: zValues,
+      opacity: 0.78,
+      showscale: true,
+
+      colorscale: [
+        [0.00, "#102a6b"],
+        [0.12, "#135c9e"],
+        [0.28, "#12a7bd"],
+        [0.45, "#58d68d"],
+        [0.62, "#d9e65c"],
+        [0.78, "#f5a742"],
+        [1.00, "#a92035"]
+      ],
+
+      colorbar: {
+        title: {
+          text: "Energy<br>(eV)",
+          side: "right",
+          font: { color: "#eaf5ff" }
+        },
+        tickfont: { color: "#d6e7f7" },
+        thickness: 15,
+        len: 0.72,
+        x: 1.01
+      },
+
+      contours: {
+        z: {
+          show: true,
+          usecolormap: true,
+          highlight: true,
+          highlightcolor: "#ffffff",
+          highlightwidth: 2,
+          project: {
+            z: true
+          },
+          start: -0.5,
+          end: 5.5,
+          size: 0.35
+        }
+      },
+
+      lighting: {
+        ambient: 0.66,
+        diffuse: 0.78,
+        specular: 0.28,
+        roughness: 0.72,
+        fresnel: 0.18
+      },
+
+      lightposition: {
+        x: 100,
+        y: 180,
+        z: 240
+      },
+
+      hovertemplate:
+        "r_AB = %{x:.2f} Å<br>" +
+        "r_BC = %{y:.2f} Å<br>" +
+        "Energy = %{z:.2f} eV" +
+        "<extra>LEPS PES</extra>"
+    };
+
+    function makePreviewTrace(trajectory, color) {
+      return {
+        type: "scatter3d",
+        mode: "lines",
+        name: "完整軌跡預覽",
+        x: trajectory.map((point) => point.x),
+        y: trajectory.map((point) => point.y),
+        z: trajectory.map((point) => point.z + 0.025),
+
+        line: {
+          color,
+          width: 3,
+          dash: "dot"
+        },
+
+        opacity: 0.2,
+        hoverinfo: "skip",
+        showlegend: false
+      };
+    }
+
+    const trajectoryTrace = {
+      type: "scatter3d",
+      mode: "lines",
+      name: "Trajectory",
+      x: [],
+      y: [],
+      z: [],
+
+      line: {
+        color: "#ffffff",
+        width: 7
+      },
+
+      hovertemplate:
+        "Trajectory<br>" +
+        "r_AB = %{x:.2f} Å<br>" +
+        "r_BC = %{y:.2f} Å<br>" +
+        "Energy = %{z:.2f} eV" +
+        "<extra></extra>"
+    };
+
+    const systemStateTrace = {
+      type: "scatter3d",
+      mode: "markers",
+      name: "System State",
+      x: [],
+      y: [],
+      z: [],
+
+      marker: {
+        size: 8,
+        color: "#ff2645",
+        opacity: 1,
+        line: {
+          color: "#ffffff",
+          width: 2
+        }
+      },
+
+      hovertemplate:
+        "<b>System State</b><br>" +
+        "r_AB = %{x:.2f} Å<br>" +
+        "r_BC = %{y:.2f} Å<br>" +
+        "Energy = %{z:.2f} eV" +
+        "<extra></extra>"
+    };
+
+    const transitionStateTrace = {
+      type: "scatter3d",
+      mode: "markers",
+      name: "Transition State (‡)",
+
+      x: [transitionState.x],
+      y: [transitionState.y],
+      z: [transitionState.z + 0.16],
+
+      marker: {
+        size: 8,
+        color: "#ff2039",
+        symbol: "diamond",
+        opacity: 1,
+        line: {
+          color: "#ffe4e7",
+          width: 2
+        }
+      },
+
+      hovertemplate:
+        "<b>Transition State (‡)</b><br>" +
+        "r_AB = %{x:.2f} Å<br>" +
+        "r_BC = %{y:.2f} Å<br>" +
+        "Energy = %{z:.2f} eV" +
+        "<extra></extra>"
+    };
+
+    const transitionStateLabelTrace = {
+      type: "scatter3d",
+      mode: "text",
+      name: "TS label",
+
+      x: [transitionState.x],
+      y: [transitionState.y],
+      z: [transitionState.z + 0.52],
+
+      text: ["Transition State (‡)"],
+      textposition: "top center",
+
+      textfont: {
+        color: "#ff445b",
+        size: 15,
+        family: "Arial Black, sans-serif"
+      },
+
+      hoverinfo: "skip",
+      showlegend: false
+    };
+
+    const layout = {
+      paper_bgcolor: "rgba(0,0,0,0)",
+      plot_bgcolor: "rgba(0,0,0,0)",
+
+      margin: {
+        l: 0,
+        r: 20,
+        t: 55,
+        b: 0
+      },
+
+      title: {
+        text: "A + BC → AB + C：LEPS Potential Energy Surface",
+        x: 0.5,
+        xanchor: "center",
+        font: {
+          color: "#f1f8ff",
+          size: 18
+        }
+      },
+
+      legend: {
+        x: 0.01,
+        y: 0.97,
+        bgcolor: "rgba(4,15,28,0.67)",
+        bordercolor: "rgba(170,210,240,0.25)",
+        borderwidth: 1,
+        font: {
+          color: "#e9f6ff"
+        }
+      },
+
+      scene: {
+        bgcolor: "rgba(0,0,0,0)",
+
+        aspectmode: "manual",
+        aspectratio: {
+          x: 1.15,
+          y: 1.15,
+          z: 0.8
+        },
+
+        camera: {
+          eye: {
+            x: 1.55,
+            y: 1.62,
+            z: 1.05
+          },
+          center: {
+            x: 0,
+            y: 0,
+            z: -0.08
+          },
+          up: {
+            x: 0,
+            y: 0,
+            z: 1
+          }
+        },
+
+        xaxis: {
+          title: {
+            text: "Bond r_AB (Å)",
+            font: { color: "#ecf7ff" }
+          },
+          range: [R_MIN, R_MAX],
+          gridcolor: "rgba(180,215,240,0.18)",
+          zerolinecolor: "rgba(180,215,240,0.22)",
+          tickfont: { color: "#cce1f1" },
+          backgroundcolor: "rgba(5,18,32,0.55)",
+          showbackground: true
+        },
+
+        yaxis: {
+          title: {
+            text: "Bond r_BC (Å)",
+            font: { color: "#ecf7ff" }
+          },
+          range: [R_MIN, R_MAX],
+          gridcolor: "rgba(180,215,240,0.18)",
+          zerolinecolor: "rgba(180,215,240,0.22)",
+          tickfont: { color: "#cce1f1" },
+          backgroundcolor: "rgba(5,18,32,0.55)",
+          showbackground: true
+        },
+
+        zaxis: {
+          title: {
+            text: "Energy (eV)",
+            font: { color: "#ecf7ff" }
+          },
+          range: [-1.0, 6.6],
+          gridcolor: "rgba(180,215,240,0.18)",
+          zerolinecolor: "rgba(180,215,240,0.22)",
+          tickfont: { color: "#cce1f1" },
+          backgroundcolor: "rgba(5,18,32,0.70)",
+          showbackground: true
+        }
+      },
+
+      uirevision: "preserve-camera"
+    };
+
+    const plotConfiguration = {
+      responsive: true,
+      displaylogo: false,
+      scrollZoom: true,
+
+      modeBarButtonsToRemove: [
+        "toImage",
+        "sendDataToCloud"
+      ]
+    };
+
+    /*
+     * ============================================================
+     * 7. 情境與動畫控制
+     * ============================================================
+     */
+
+    function getCurrentScenario() {
+      return scenarioDefinitions[currentScenarioKey];
+    }
+
+    function updateScenarioText() {
+      const scenario = getCurrentScenario();
+
+      scenarioTitle.textContent = scenario.title;
+      scenarioText.textContent = scenario.description;
+    }
+
+    function updateSpeedDisplay() {
+      speedValue.textContent =
+        `${Number(speedRange.value).toFixed(2)}×`;
+    }
+
+    function updateStatus(point, progress) {
+      progressStatus.textContent =
+        `${Math.round(progress * 100)}%`;
+
+      if (point) {
+        coordinateStatus.textContent =
+          `point.x.toFixed(2),{point.x.toFixed(2)},point.x.toFixed(2),{point.y.toFixed(2)} Å`;
+      } else {
+        coordinateStatus.textContent = "—";
+      }
+
+      if (progress >= 1) {
+        reactionStatus.textContent = getCurrentScenario().result;
+      } else if (progress > 0) {
+        reactionStatus.textContent = "演化中";
+      } else {
+        reactionStatus.textContent = "尚未開始";
+      }
+    }
+
+    function updatePlayButton() {
+      playPauseButton.textContent =
+        isPlaying ? "⏸ 暫停" : "▶ 播放";
+    }
+
+    function cancelAnimationLoop() {
+      if (animationRequestId !== null) {
+        cancelAnimationFrame(animationRequestId);
+        animationRequestId = null;
+      }
+
+      lastTimestamp = null;
+      frameAccumulator = 0;
+    }
+
+    function pauseAnimation() {
+      isPlaying = false;
+      cancelAnimationLoop();
+      updatePlayButton();
+
+      if (currentFrame > 0 && currentFrame < currentTrajectory.length) {
+        animationStatus.textContent = "已暫停";
+      }
+    }
+
+    function setFrame(frameIndex) {
+      const lastIndex = currentTrajectory.length - 1;
+      currentFrame = clamp(frameIndex, 0, lastIndex);
+
+      const visiblePoints = currentTrajectory.slice(
+        0,
+        currentFrame + 1
+      );
+
+      const currentPoint = currentTrajectory[currentFrame];
+
+      Plotly.restyle(
+        plotElement,
+        {
+          x: [visiblePoints.map((point) => point.x)],
+          y: [visiblePoints.map((point) => point.y)],
+          z: [visiblePoints.map((point) => point.z)]
+        },
+        [TRACE_TRAJECTORY]
+      );
+
+      Plotly.restyle(
+        plotElement,
+        {
+          x: [[currentPoint.x]],
+          y: [[currentPoint.y]],
+          z: [[currentPoint.z]]
+        },
+        [TRACE_SYSTEM]
+      );
+
+      const progress =
+        lastIndex === 0 ? 1 : currentFrame / lastIndex;
+
+      updateStatus(currentPoint, progress);
+    }
+
+    function resetAnimation() {
+      pauseAnimation();
+
+      currentFrame = 0;
+      setFrame(0);
+
+      animationStatus.textContent = "已重置";
+      reactionStatus.textContent = "尚未開始";
+      updatePlayButton();
+    }
+
+    function finishAnimation() {
+      isPlaying = false;
+      cancelAnimationLoop();
+
+      currentFrame = currentTrajectory.length - 1;
+      setFrame(currentFrame);
+
+      animationStatus.textContent = "播放完成";
+      reactionStatus.textContent = getCurrentScenario().result;
+
+      updatePlayButton();
+    }
+
+    function animationLoop(timestamp) {
+      if (!isPlaying) {
+        return;
+      }
+
+      if (lastTimestamp === null) {
+        lastTimestamp = timestamp;
+      }
+
+      const elapsed = timestamp - lastTimestamp;
+      lastTimestamp = timestamp;
+
+      const speed = Number(speedRange.value);
+
+      /*
+       * 基準約 44 fps 的軌跡步進。
+       * 速度拉桿會改變每秒前進的軌跡點數。
+       */
+      const frameDuration = 1000 / (44 * speed);
+      frameAccumulator += elapsed;
+
+      let framesToAdvance = 0;
+
+      while (frameAccumulator >= frameDuration) {
+        frameAccumulator -= frameDuration;
+        framesToAdvance += 1;
+      }
+
+      if (framesToAdvance > 0) {
+        const nextFrame = currentFrame + framesToAdvance;
+
+        if (nextFrame >= currentTrajectory.length - 1) {
+          finishAnimation();
+          return;
+        }
+
+        setFrame(nextFrame);
+      }
+
+      animationRequestId = requestAnimationFrame(animationLoop);
+    }
+
+    function playAnimation() {
+      if (isPlaying) {
+        pauseAnimation();
+        return;
+      }
+
+      if (currentFrame >= currentTrajectory.length - 1) {
+        currentFrame = 0;
+        setFrame(0);
+      }
+
+      isPlaying = true;
+      lastTimestamp = null;
+      frameAccumulator = 0;
+
+      animationStatus.textContent = "播放中";
+      reactionStatus.textContent = "演化中";
+
+      updatePlayButton();
+
+      animationRequestId =
+        requestAnimationFrame(animationLoop);
+    }
+
+    function loadScenario(scenarioKey) {
+      pauseAnimation();
+
+      currentScenarioKey = scenarioKey;
+      const scenario = getCurrentScenario();
+
+      currentTrajectory = scenario.createTrajectory();
+      currentFrame = 0;
+
+      const previewTrace =
+        makePreviewTrace(currentTrajectory, scenario.color);
+
+      Plotly.restyle(
+        plotElement,
+        {
+          x: [previewTrace.x],
+          y: [previewTrace.y],
+          z: [previewTrace.z],
+          "line.color": scenario.color
+        },
+        [TRACE_PREVIEW]
+      );
+
+      Plotly.restyle(
+        plotElement,
+        {
+          "line.color": scenario.color
+        },
+        [TRACE_TRAJECTORY]
+      );
+
+      updateScenarioText();
+      setFrame(0);
+
+      animationStatus.textContent = "已重置";
+      reactionStatus.textContent = "尚未開始";
+      updatePlayButton();
+    }
+
+    /*
+     * ============================================================
+     * 8. 初始化
+     * ============================================================
+     */
+
+    function initializePlot() {
+      currentTrajectory =
+        scenarioDefinitions.a.createTrajectory();
+
+      const initialPreview = makePreviewTrace(
+        currentTrajectory,
+        scenarioDefinitions.a.color
+      );
+
+      const initialPoint = currentTrajectory[0];
+
+      trajectoryTrace.x = [initialPoint.x];
+      trajectoryTrace.y = [initialPoint.y];
+      trajectoryTrace.z = [initialPoint.z];
+      trajectoryTrace.line.color =
+        scenarioDefinitions.a.color;
+
+      systemStateTrace.x = [initialPoint.x];
+      systemStateTrace.y = [initialPoint.y];
+      systemStateTrace.z = [initialPoint.z];
+
+      const traces = [
+        surfaceTrace,
+        initialPreview,
+        trajectoryTrace,
+        systemStateTrace,
+        transitionStateTrace,
+        transitionStateLabelTrace
+      ];
+
+      Plotly.newPlot(
+        plotElement,
+        traces,
+        layout,
+        plotConfiguration
+      ).then(() => {
+        updateScenarioText();
+        updateSpeedDisplay();
+        updateStatus(initialPoint, 0);
+        updatePlayButton();
+      });
+    }
+
+    /*
+     * ============================================================
+     * 9. 事件監聽
+     * ============================================================
+     */
+
+    playPauseButton.addEventListener("click", playAnimation);
+
+    resetButton.addEventListener("click", resetAnimation);
+
+    scenarioSelect.addEventListener("change", (event) => {
+      loadScenario(event.target.value);
+    });
+
+    speedRange.addEventListener("input", updateSpeedDisplay);
+
+    window.addEventListener("resize", () => {
+      Plotly.Plots.resize(plotElement);
+    });
+
+    initializePlot();
+  </script>
+</body>
+</html>
